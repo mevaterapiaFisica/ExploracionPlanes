@@ -27,6 +27,7 @@ Resumen de todo lo hecho sobre el ExploracionPlanes original en WinForms (2021-2
 - **Limpieza de código muerto**: eliminación de 7 archivos sin uso (Form1, Form3copia, Form4, TBI, Imprimir, PruebaImprimir, MigraDocPrintDocument) y métodos sin callers varios; eliminación de bloques ClickOnce y paths legacy comentados.
 - **Seguridad**: reemplazo de credenciales hardcodeadas de Eclipse por login interactivo.
 - **Suite de tests standalone** (sin dependencia de ESAPI/Eclipse) agregada en `Tests/`, con casos para EQD2, edición de restricciones, filtro de condición y mejoras varias; documentados en `Tests.md`.
+- **Plugin en Eclipse 15.6 / .NET 4.7.2**: la build 15.6 apunta a 4.7.2; el plugin lee `ExploracionPlanes.esapi.dll.config` junto a la dll (Eclipse no lo hace solo) para tomar las rutas; sin plantillas muestra aviso en vez de excepción; `asociarConLista` lee los `Id` una sola vez; los diálogos de chequeo/plan suma se abren en `Loaded` (antes el botón Aceptar no respondía en Eclipse). Detalle en `Tests.md` (2026-10-05).
 - **Cacheo**: lecturas de `estructuras.txt`/`alfaBeta.txt` cacheadas; se evita recalcular la lista de estructuras del plan por cada plantilla.
 
 ---

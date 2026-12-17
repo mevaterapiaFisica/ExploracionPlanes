@@ -46,5 +46,113 @@ namespace ExploracionPlanes.Properties {
                 this["VolDosisMax"] = value;
             }
         }
+        
+        [global::System.Configuration.UserScopedSettingAttribute()]
+        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+        [global::System.Configuration.DefaultSettingValueAttribute("")]
+        public string PathPlantillas {
+            get {
+                return ((string)(this["PathPlantillas"]));
+            }
+            set {
+                this["PathPlantillas"] = value;
+            }
+        }
+        
+        [global::System.Configuration.UserScopedSettingAttribute()]
+        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+        [global::System.Configuration.DefaultSettingValueAttribute("")]
+        public string PathExportados {
+            get {
+                return ((string)(this["PathExportados"]));
+            }
+            set {
+                this["PathExportados"] = value;
+            }
+        }
+        
+        [global::System.Configuration.UserScopedSettingAttribute()]
+        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+        [global::System.Configuration.DefaultSettingValueAttribute("")]
+        public string PathReportes {
+            get {
+                return ((string)(this["PathReportes"]));
+            }
+            set {
+                this["PathReportes"] = value;
+            }
+        }
+        
+        [global::System.Configuration.UserScopedSettingAttribute()]
+        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+        [global::System.Configuration.DefaultSettingValueAttribute("")]
+        public string PathPlanExplorer {
+            get {
+                return ((string)(this["PathPlanExplorer"]));
+            }
+            set {
+                this["PathPlanExplorer"] = value;
+            }
+        }
+        
+        [global::System.Configuration.UserScopedSettingAttribute()]
+        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+        [global::System.Configuration.DefaultSettingValueAttribute("")]
+        public string PathParesEstructuras {
+            get {
+                return ((string)(this["PathParesEstructuras"]));
+            }
+            set {
+                this["PathParesEstructuras"] = value;
+            }
+        }
+        
+        [global::System.Configuration.UserScopedSettingAttribute()]
+        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+        [global::System.Configuration.DefaultSettingValueAttribute("")]
+        public string PathPrescripciones {
+            get {
+                return ((string)(this["PathPrescripciones"]));
+            }
+            set {
+                this["PathPrescripciones"] = value;
+            }
+        }
+        
+        [global::System.Configuration.UserScopedSettingAttribute()]
+        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+        [global::System.Configuration.DefaultSettingValueAttribute("")]
+        public string PathDuplicados {
+            get {
+                return ((string)(this["PathDuplicados"]));
+            }
+            set {
+                this["PathDuplicados"] = value;
+            }
+        }
+        
+        [global::System.Configuration.UserScopedSettingAttribute()]
+        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+        [global::System.Configuration.DefaultSettingValueAttribute("")]
+        public string PathPlantillaSeleccionada {
+            get {
+                return ((string)(this["PathPlantillaSeleccionada"]));
+            }
+            set {
+                this["PathPlantillaSeleccionada"] = value;
+            }
+        }
+        
+        [global::System.Configuration.UserScopedSettingAttribute()]
+        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+        [global::System.Configuration.DefaultSettingValueAttribute("")]
+        public string PathLog {
+            get {
+                return ((string)(this["PathLog"]));
+            }
+            set {
+                this["PathLog"] = value;
+            }
+        }
     }
 }

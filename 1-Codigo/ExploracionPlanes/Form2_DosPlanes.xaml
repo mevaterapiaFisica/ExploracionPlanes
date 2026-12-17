@@ -131,11 +131,17 @@
         <!-- Columna 2: estructuras -->
         <Grid Grid.Row="1" Grid.Column="2">
             <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="6" />
                 <RowDefinition Height="*" />
                 <RowDefinition Height="8" />
                 <RowDefinition Height="Auto" />
             </Grid.RowDefinitions>
-            <DataGrid x:Name="DGV_Estructuras" Grid.Row="0">
+            <StackPanel Grid.Row="0" Orientation="Horizontal">
+                <Button x:Name="BT_DuplicarEstructura" Content="Duplicar estructura" Style="{StaticResource BotonSecundario}" Margin="0,0,8,0" Click="BT_DuplicarEstructura_Click" />
+                <Button x:Name="BT_EliminarDuplicado" Content="Eliminar duplicado" Style="{StaticResource BotonSecundario}" Click="BT_EliminarDuplicado_Click" />
+            </StackPanel>
+            <DataGrid x:Name="DGV_Estructuras" Grid.Row="2">
                 <DataGrid.Columns>
                     <DataGridTextColumn Header="Plantilla" Binding="{Binding NombreSlot}" IsReadOnly="True" Width="Auto" />
                     <DataGridTemplateColumn Header="Plan" Width="150">
@@ -148,7 +154,7 @@
                     <DataGridTextColumn x:Name="Col_AlfaBeta" Header="α/β" Binding="{Binding AlfaBeta}" Width="55" Visibility="Collapsed" />
                 </DataGrid.Columns>
             </DataGrid>
-            <CheckBox x:Name="CHB_EvaluarConEQD2" Grid.Row="2" Content="Evaluar EQD2" Margin="0,8,0,0" Checked="CHB_EvaluarConEQD2_CheckedChanged" Unchecked="CHB_EvaluarConEQD2_CheckedChanged" />
+            <CheckBox x:Name="CHB_EvaluarConEQD2" Grid.Row="4" Content="Evaluar EQD2" Margin="0,8,0,0" Checked="CHB_EvaluarConEQD2_CheckedChanged" Unchecked="CHB_EvaluarConEQD2_CheckedChanged" />
         </Grid>
 
         <!-- Columna 3: prescripciones -->

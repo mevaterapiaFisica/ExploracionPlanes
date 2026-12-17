@@ -340,7 +340,7 @@ namespace ExploracionPlanes
             }
             catch (Exception exp)
             {
-                File.WriteAllText("log.txt", exp.ToString());
+                Configuracion.escribirLog("Error en Form3", exp);
             }
 
         }
@@ -381,16 +381,25 @@ namespace ExploracionPlanes
             // Copy selected cells to DataObject
             DataObject dataObject = DGV_Análisis.GetClipboardContent();
             // Get the text of the DataObject, and serialize it to a file
-            if (!Directory.Exists(pathDestino))
-            {
-                Directory.CreateDirectory(pathDestino);
-            }
-            string nombre = IO.GetUniqueFilename(pathDestino, plantilla.nombre + "_" + DateTime.Today.ToString("dd-MM-yyyy"));
-
             string aux = dataObject.GetText(TextDataFormat.CommaSeparatedValue);
             aux = aux.Replace('\n', ' ');
             aux = aux.Replace("\r", "\r\n");
-            File.WriteAllText(nombre, aux);
+            string nombre;
+            try
+            {
+                if (!Directory.Exists(pathDestino))
+                {
+                    Directory.CreateDirectory(pathDestino);
+                }
+                nombre = IO.GetUniqueFilename(pathDestino, plantilla.nombre + "_" + DateTime.Today.ToString("dd-MM-yyyy"));
+                File.WriteAllText(nombre, aux);
+            }
+            catch (Exception exp)
+            {
+                MessageBox.Show("No se pudo guardar la exploración en " + pathDestino + ":\n" + exp.Message);
+                DGV_Análisis.ClearSelection();
+                return;
+            }
             DGV_Análisis.ClearSelection();
             MessageBox.Show("Se ha guardado la exploración con el nombre: " + Path.GetFileName(nombre));
         }

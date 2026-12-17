@@ -27,7 +27,24 @@ namespace ExploracionPlanes
         {
             var settings = new JsonSerializerSettings();
             settings.TypeNameHandling = TypeNameHandling.Auto;
+            // ponytail: el build de plugin usa AssemblyName=ExploracionPlanes.esapi, distinto del exe
+            // standalone (ExploracionPlanes), así que el $type guardado en plantillas viejas no matchea
+            // el ensamblado actual. Se ignora el nombre del ensamblado y se resuelve el tipo por nombre.
+            settings.SerializationBinder = new IgnoreAssemblyNameBinder();
             return JsonConvert.DeserializeObject<T>(File.ReadAllText(file), settings);
+        }
+
+        private class IgnoreAssemblyNameBinder : Newtonsoft.Json.Serialization.ISerializationBinder
+        {
+            public Type BindToType(string assemblyName, string typeName)
+            {
+                return System.Reflection.Assembly.GetExecutingAssembly().GetType(typeName);
+            }
+            public void BindToName(Type serializedType, out string assemblyName, out string typeName)
+            {
+                assemblyName = null;
+                typeName = serializedType.FullName;
+            }
         }
         /// <summary>
         /// Devuelve un string con un nombre único para un archivo

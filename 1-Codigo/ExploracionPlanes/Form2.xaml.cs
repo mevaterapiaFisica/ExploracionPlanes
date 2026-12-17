@@ -533,9 +533,11 @@ namespace ExploracionPlanes
                         else
                         {
                             fila.EnPlan = restriccion.valorMedido + restriccion.unidadValor;
-                            if (restriccion.condicion != null && restriccion.condicion.tipo == Tipo.CondicionadaPor)
+                            // Si la restricción condicionante no existe en la plantilla (etiqueta renombrada/borrada) se colorea como una común.
+                            IRestriccion restriccionCondicionante = restriccion.condicion != null && restriccion.condicion.tipo == Tipo.CondicionadaPor
+                                ? plantilla.listaRestricciones.FirstOrDefault(r => r.etiqueta == restriccion.condicion.EtiquetaRestriccionAnidada) : null;
+                            if (restriccionCondicionante != null)
                             {
-                                IRestriccion restriccionCondicionante = plantilla.listaRestricciones.Where(r => r.etiqueta == restriccion.condicion.EtiquetaRestriccionAnidada).First();
                                 var filaCondicionante = filasAnalisis.FirstOrDefault(f => f.Restriccion == restriccionCondicionante);
                                 ColorearAnalisis.fondoAnidadasWpf(restriccionCondicionante, restriccion, out var fondoCondicionante, out var fondoCondicionada);
                                 if (filaCondicionante != null)
@@ -646,7 +648,7 @@ namespace ExploracionPlanes
             }
             catch (Exception exp)
             {
-                File.WriteAllText("log.txt", exp.ToString());
+                Configuracion.escribirLog("Error al seleccionar el plan", exp);
             }
         }
 
@@ -796,12 +798,19 @@ namespace ExploracionPlanes
             }
 
             string nombre = pacienteS + planS + plantilla.nombre;
-            if (!Directory.Exists(Form2Compartido.pathReportesJson))
+            try
             {
-                Directory.CreateDirectory(Form2Compartido.pathReportesJson);
+                if (!Directory.Exists(Form2Compartido.pathReportesJson))
+                {
+                    Directory.CreateDirectory(Form2Compartido.pathReportesJson);
+                }
+                string path = IO.GetUniqueFilename(Form2Compartido.pathReportesJson, nombre, "txt");
+                IO.writeObjectAsJson(path, plantilla);
             }
-            string path = IO.GetUniqueFilename(Form2Compartido.pathReportesJson, nombre, "txt");
-            IO.writeObjectAsJson(path, plantilla);
+            catch (Exception exp)
+            {
+                MessageBox.Show("No se pudo guardar el reporte Json en " + Form2Compartido.pathReportesJson + ":\n" + exp.Message);
+            }
         }
 
         private void BT_Imprimir_Click(object sender, RoutedEventArgs e)

@@ -4,6 +4,136 @@ Registro de tests hechos sobre cambios de código funcional. Cada entrada docume
 
 ---
 
+## 2026-12-17 — Fix crash "Sequence contains no elements" al analizar (Form2 / Form2_DosPlanes)
+
+**Síntoma:** en Eclipse 15.6, al apretar "Analizar" el .exe se cerraba con `InvalidOperationException: Sequence contains no elements` en `Form2.llenarDGVAnalisis` (`Form2.xaml.cs:538`).
+
+**Causa:** para restricciones `CondicionadaPor`, se buscaba la restricción condicionante con `plantilla.listaRestricciones.Where(r => r.etiqueta == condicion.EtiquetaRestriccionAnidada).First()`. Si esa etiqueta no existe en la plantilla (restricción condicionante borrada/renombrada, plantilla vieja), `.First()` tira excepción. Mismo patrón en `Form2_DosPlanes` (2 lugares).
+
+**Cambio:** `FirstOrDefault`; si no se encuentra la condicionante, la fila se colorea como restricción común (`fondoWpf`) en vez de crashear.
+
+**Test:** lógica de lookup es un `Where().First()` vs `FirstOrDefault()` sobre lista de etiquetas; no se aisló en `TestMejoras` (requiere `IRestriccion`/ESAPI). Razonamiento: lista `{A,B}`, buscar "C": antes = excepción (reproduce el stack del log), ahora = null -> rama de color normal. Con "A" (caso normal) el resultado es idéntico al anterior. **Pendiente:** confirmar en Eclipse 15.6 y revisar la plantilla afectada (condicionante con etiqueta inexistente).
+
+---
+
+## 2026-12-02 — Fix freeze al abrir "Nueva plantilla" desde el .exe en Eclipse 15.6
+
+**Síntoma:** en el standalone (.exe) con refs de Eclipse 15.6, "Nueva Plantilla" / "Nueva Plantilla con condiciones" congelaba la app; solo se podía cerrar desde la barra de tareas.
+
+**Causa (por lectura de código, no reproducible sin Eclipse 15.6):** `Form1_prioridades` y `Form1_ext` declaraban `Main main = new Main();` como inicializador de campo. Cada apertura construía una 2da ventana `Main` completa (`InitializeComponent`, `avisarRutasInaccesibles` -> posible `MessageBox` sin dueño oculto detrás del diálogo modal, `leerPlantillas` sobre el share, `eliminarArchivosParesEstructura`), y el constructor la pisaba con `_main` de todas formas.
+
+**Cambio:** se quitó el inicializador (`Main main;`) en ambos archivos. El constructor ya asigna `main = _main`; ningún otro camino lee `main` antes.
+
+**Antes/después:** antes = 1 `Main` extra construida por apertura de diálogo; después = 0. Verificación de grep: `new Main()` solo queda en `Program.cs` (entrada). **Pendiente:** confirmar en el equipo con Eclipse 15.6 que "Nueva plantilla" ya abre (no verificable acá).
+
+---
+
+## 2026-09-29 — Fix "Duplicar estructura"/"Eliminar duplicado" ausente en Comparar dos planes
+
+### Pedido
+
+La funcionalidad de duplicar estructuras (clonar un slot de restricciones para matchear un segundo
+PTV, etc.) funcionaba en "Aplicar a un plan" (`Form2`) pero no existía en "Comparar dos planes"
+(`Form2_DosPlanes`): no había botones ni métodos, así que no se podía usar ahí.
+
+### Causa
+
+Al agregarse "Duplicar estructura" (ver `UI.md`) se tocó solo `Form2.xaml`/`Form2.xaml.cs`. Nunca se
+portó a `Form2_DosPlanes`, que tiene su propia copia de la lógica de grilla de estructuras (no
+comparte código con `Form2` en este punto).
+
+### Cambio
+
+`Form2_DosPlanes.xaml`: se agregan los botones `BT_DuplicarEstructura`/`BT_EliminarDuplicado` (misma
+fila `Auto` arriba de `DGV_Estructuras` que en `Form2.xaml`).
+`Form2_DosPlanes.xaml.cs`: se portan `duplicarEstructura`, `BT_DuplicarEstructura_Click`,
+`esSlotDuplicado`, `eliminarDuplicado`, `BT_EliminarDuplicado_Click` (idénticos a `Form2.xaml.cs`).
+
+No se portó la persistencia a disco de duplicados (`guardarDuplicados`/`aplicarDuplicadosGuardados`
+de `Form2`): `Form2_DosPlanes` no persiste el matcheo de estructuras entre aperturas para empezar
+(no llama esos métodos en ningún lado), así que agregar solo la persistencia de duplicados sería
+inconsistente con el resto de la ventana — queda fuera de este fix.
+
+No se unificó la lógica entre `Form2`/`Form2_DosPlanes` (quedó evaluado y descartado por ahora): son
+dos implementaciones de grilla de estructuras distintas (`Form2` preserva `StructureId` manual por
+`NombreSlot` al reconstruir filas; `Form2_DosPlanes` siempre recalcula desde archivo+memoria+distancia).
+Unificarlas es un cambio de mayor alcance, ya señalado como pendiente en `UI.md` (acoplamiento
+UI/lógica, Fase 2/3 de la migración) — no se mezcla con este bugfix puntual.
+
+### Test
+
+Compilación completa (`build.ps1 13_6`, `build.ps1 15_6`, `build.ps1 18_2`), ambos targets (dll
+plugin y exe standalone) en las 3 versiones: OK, sin errores (solo warnings preexistentes no
+relacionados, `CS0618` de APIs obsoletas ya presentes antes del cambio).
+
+No hay lógica pura nueva que testear fuera de Eclipse (es delegación 1:1 de código ya existente en
+`Form2`, sin cambios de comportamiento) - pendiente de verificación visual en vivo: abrir "Comparar
+dos planes", seleccionar una fila de estructura, click "Duplicar estructura" (debe aparecer el slot
+" (2)" en la grilla) y luego "Eliminar duplicado" sobre esa fila (debe desaparecer).
+
+### Fix 2 (mismo día): "Analizar" se deshabilitaba al duplicar/eliminar en modo plugin
+
+Reportado por el usuario tras el fix de arriba: al duplicar o eliminar una estructura en "Comparar
+dos planes" corriendo con contexto (plugin, `hayContext=true`), el botón "Analizar" quedaba
+deshabilitado.
+
+Causa: `actualizarBotonAnalizar()` en `Form2_DosPlanes.xaml.cs` solo habilitaba el botón si
+`LB_Planes.SelectedItems.Count == 2` — condición pensada para el flujo standalone (elegir 2 planes de
+una lista), que en modo plugin nunca se cumple (`LB_Planes` no se usa ahí). Antes de este fix nada
+llamaba a `llenarDGVEstructuras()` (que dispara `actualizarBotonAnalizar()`) después del arranque en
+modo contexto, así que el bug estaba latente pero no se disparaba. Mis nuevos
+`BT_DuplicarEstructura_Click`/`BT_EliminarDuplicado_Click` sí llaman a `llenarDGVEstructuras()`,
+exponiéndolo. `Form2.xaml.cs` ya tenía este mismo bug resuelto (su `actualizarBotonAnalizar()` incluye
+`hayContext ||`) — se replica el mismo fix acá: `BT_Analizar.IsEnabled = (hayContext ||
+LB_Planes.SelectedItems.Count == 2) && filasEstructuras.Count > 0;`.
+
+Test: compilación completa (13_6/15_6/18_2), ambos targets, OK. Pendiente de verificación visual en
+vivo (mismo circuito de arriba, pero abriendo desde el plugin/con paciente en contexto en vez de
+standalone).
+
+---
+
+## 2026-09-28 — Fix lectura de plantillas desde ESAPI: "$type ... is not compatible with IRestriccion"
+
+### Pedido
+
+Corriendo el .exe standalone las plantillas se leen bien, pero corriendo como plugin en Eclipse
+(vía ESAPI) tira, para cada plantilla: `Type specified in JSON 'ExploracionPlanes.RestriccionDosisMax,
+ExploracionPlanes, ...' is not compatible with 'ExploracionPlanes.IRestriccion,
+ExploracionPlanes.esapi, ...'`.
+
+### Causa
+
+`build.ps1` (agregado en 7a5e515, migración a build multi-versión) compila el mismo código dos veces
+con `AssemblyName` distinto: `ExploracionPlanes.esapi` para el plugin y `ExploracionPlanes` para el
+exe. Las plantillas viejas (.txt) fueron serializadas con `IO.writeObjectAsJson`, que usa
+`TypeNameHandling.Auto` y graba en cada `$type` el nombre de ensamblado de quien las escribió. Al
+leerlas ahora desde el plugin, Newtonsoft.Json exige que el ensamblado del `$type` coincida
+exactamente con el del tipo resuelto (`ExploracionPlanes.esapi`) — y las plantillas grabadas por el
+exe dicen `ExploracionPlanes`, así que falla para toda plantilla vieja.
+
+### Cambio
+
+`IO.cs`: `readJson<T>` ahora usa un `ISerializationBinder` (`IgnoreAssemblyNameBinder`) que resuelve
+el tipo del `$type` por nombre en el ensamblado en ejecución, ignorando el nombre de ensamblado
+grabado. Corrige todos los llamadores de `readJson` de una vez (plantillas, restricciones, etc.), sin
+tener que re-grabar las plantillas existentes.
+
+### Test
+
+`Tests/TestBinderPlantillas/` (standalone, sin ESAPI/WPF): arma un JSON con `$type` apuntando a un
+ensamblado distinto del que ejecuta el test (simula exe vs. plugin).
+
+- Antes del fix (`TypeNameHandling.Auto` sin binder): `JsonSerializationException` al deserializar
+  (bug reproducido).
+- Después del fix (con `IgnoreAssemblyNameBinder`): deserializa bien, ignorando el ensamblado del
+  `$type`.
+
+`dotnet run`: `TODOS LOS CHEQUEOS OK` (2/2). Se compiló además el proyecto completo (`build.ps1
+13_6`), ambos targets (dll plugin y exe standalone): OK, sin errores.
+
+---
+
 ## 2026-09-23 — Fix preselección de plantilla al correr desde script (context=True)
 
 ### Pedido
@@ -2227,6 +2357,108 @@ Los conteos totales de restricciones no cambian (384/388): es una corrección de
 
 `RC.txt`, `SBRT Torax-Abdomen.txt`, `SBRT Abdomen-Pelvis.txt` actualizados en
 `\\ARIAMEVADB-SVR\va_data$\Plantillas_` (staging, no la real) y en `Tests/CompararPlantillas/salida/`.
+
+---
+
+## 2026-09-29 — Rutas configurables (Configuracion.cs) y chequeo de accesibilidad
+
+### Qué se cambió
+
+Antes: `Properties.Settings.Default.Path + @"\<subcarpeta>\"` repetido en 9 lugares (Chequeos, Estructura,
+Form2Compartido, Plantillla, Main, Reporte) y `"log.txt"` relativo en Form2/Form3/Form2_DosPlanes.
+Ahora: todo sale de `Configuracion` (`pathPlantilla`, `pathExportados`, `pathReportes`, `pathReportesJson`,
+`pathParesEstructuras`, `pathPrescripciones`, `pathDuplicados`, `pathPlantillaSeleccionada`, `pathPlanExplorer`,
+`pathLog`). 9 settings nuevos (`PathPlantillas`, ..., `PathLog`), vacíos por defecto = `<Path>\<subcarpeta de antes>`
+(sin cambio de comportamiento). `FormConfiguracion` permite editarlos. `Reportes\Json` cuelga de `PathReportes`.
+
+Accesibilidad: `Configuracion.verificarRutas()` (crea + prueba escritura; PlanExplorer solo lectura) se llama al
+abrir `Main` y al cerrar Configuración, y avisa las carpetas inaccesibles. Se agregó try/catch (con mensaje) donde
+una carpeta inaccesible tiraba excepción sin manejar: `Plantilla.guardar`/`leerPlantillas`, `Reporte.exportarAPdf`
+(y logo faltante ya no rompe el PDF), `Form3.BT_Exportar`, `Form2.guardarPlantillaComoJson`, `Mineria` (carpeta
+Json faltante / `Analisis` sin crear), `Main.eliminarArchivosParesEstructura` (rompía el arranque con la carpeta
+ausente), `MemoriaPlan.rutaArchivo`. `log.txt` pasa por `Configuracion.escribirLog`, que nunca lanza.
+
+### Cómo se testeó
+
+`Tests/TestConfiguracion` (compila `Configuracion.cs` con un stub de Settings). Compara las rutas nuevas contra
+la concatenación vieja, override con/sin separador final, override en blanco, y accesibilidad (carpeta inexistente,
+base apuntando a un archivo, PlanExplorer faltante, log en ruta imposible).
+
+Segunda pasada: `verificarRutas` hace un solo intento por raíz (unidad o servidor de red): si la raíz no
+responde se informa una línea que agrupa sus carpetas, sin esperar el timeout de red por cada una. `Plantilla.guardar`
+al editar ya no borra el archivo viejo antes de escribir: lo aparta como `.bak`, escribe el nuevo y recién ahí borra el
+`.bak`; si falla, borra la escritura parcial y restaura el original (no cubierto por test: usa MessageBox/WPF).
+
+Resultado: 28 OK / 0 FAIL (los 3 nuevos: raíz caída = 1 línea, nombra raíz y carpetas, raíz mixta no arrastra las
+carpetas accesibles). Build `\build.ps1 18_2` OK. Sin probar: 13_6/15_6 (código sin ESAPI nuevo), UI de Configuración
+en pantalla y el rollback de `Plantilla.guardar` con un fallo real de red.
+
+---
+
+## 2026-10-05 — Plugin en Eclipse 15.6 (.NET 4.7.2): rutas, plantillas vacías, lentitud y diálogo de chequeos trabado
+
+### Pedido
+
+Eclipse 15.6 de la PC de uso clínico no tiene .NET 4.8 (máx. 4.7.2). Correr el plugin ahí falló en cadena;
+se resolvieron 4 problemas distintos (el standalone `.exe` andaba bien todo el tiempo).
+
+### Cambios y causas
+
+1. **Target framework** (`ExploracionPlanes.Eclipse15_6.csproj`: `v4.8` → `v4.7.2`; `App.config` sku → `v4.7.2`;
+   `AssemblyVersion`/`AssemblyFileVersion` 1.0.0.0 → 1.0.0.1, requerido por Eclipse para aceptar la dll nueva).
+   Nada del código ni de las dependencias exigía 4.8: las DLL de ESAPI 15.6 son 4.5, Newtonsoft.Json 11 es net45,
+   PDFsharp/MigraDoc net20. Los 3 csproj comparten `AssemblyInfo.cs` y `App.config`: 13_6/18_2 también quedan con
+   versión 1.0.0.1 y sku 4.7.2 (solo se compiló 15_6).
+2. **`Sequence contains no elements` en `Plantilla.SeleccionarAutomaticamentePlantilla`** (log de Eclipse). Como plugin,
+   Eclipse no lee `ExploracionPlanes.esapi.dll.config`: se usaban los defaults compilados (`\\Ariamevadb-svr\va_data$`),
+   inaccesibles desde esa PC, `leerPlantillas()` devolvía lista vacía y `.First()` explotaba.
+   Fix: `Properties/Settings.cs` (partial nuevo, en los 3 csproj) lee el `.config` junto a la dll cuando el ejecutable
+   no es el propio (`Assembly.GetEntryAssembly() != ejecutando`) y pisa los settings con los `<value>` no vacíos.
+   Las rutas se editan con un editor de texto, sin recompilar. Además `SeleccionarAutomaticamentePlantilla` devuelve
+   `null` si no hay plantillas y `Main.seleccionarPlantillaAutomatica` avisa la carpeta vacía en vez de explotar.
+3. **Lentitud**: `Estructura.asociarConLista` releía todos los `Structure.Id` (llamadas a la API de Eclipse) por cada
+   nombre posible y otra vez al devolver la estructura, multiplicado por estructura de plantilla y por plantilla.
+   Fix: los Id se leen una vez (`ids` opcional, `Plantilla.ContarEstructurasCoincidentes(..., idsPlan)` lo reutiliza
+   para todas las plantillas). Mismo resultado, muchas menos llamadas.
+4. **Botón Aceptar del diálogo de chequeos no respondía** (la ventana se cerraba desde la barra de tareas, el clic no).
+   `Main` abría `FormChequeos`/`PlanesSumaContext` desde su **constructor**, antes de mostrarse y antes de que
+   `Script.cs` le asigne la ventana de Eclipse como dueña. Fix: ese bloque pasó a `Main.iniciarConContext()`, que
+   corre en `Loaded`. Cambio menor: con `PlanSumsInScope` vacío (no null) ahora avisa "Debe seleccionar un plan".
+
+### Cómo se testeó
+
+- Build `.uild.ps1 15_6` OK (esapi.dll + exe) contra 4.7.2 tras cada cambio.
+- `Tests/TestAsociarEstructuras`: TODOS LOS CHEQUEOS OK tras el fix 3 (cubre la lógica de matcheo, no la velocidad).
+- Fixes 2 y 4 dependen de correr dentro de Eclipse (carga desde disco, HWND y dueños de ventana): no hay test
+  automatizable fuera de Eclipse. **Prueba manual en Eclipse 15.6 real** (PC sin acceso a la red del servidor):
+  antes, la ventana de chequeos quedaba trabada y el script terminaba con la excepción; después de los 4 cambios,
+  el usuario confirmó que el diálogo responde y se llega a la lista de plantillas.
+- No medido: cuánto mejora el tiempo del fix 3. No corridos: tests de `Tests/` restantes ni builds de 13_6/18_2.
+
+### Para desplegar en una PC sin acceso al servidor
+
+Copiar `ExploracionPlanes.esapi.dll` y `ExploracionPlanes.esapi.dll.config` a la carpeta de red del plugin y completar
+en el `.config` `Path` (y/o `PathPlantillas`, etc.) con una ruta accesible desde esa PC.
+
+---
+
+## 2026-12-17 — Guardar configuración como plugin escribe en el .dll.config
+
+**Qué cambió.** `FormConfiguracion` → Guardar llamaba `Settings.Default.Save()`, que escribe el `user.config` de
+`%LOCALAPPDATA%` (carpeta del exe de Eclipse). Pero como plugin, `Settings()` lee al arrancar el
+`ExploracionPlanes.esapi.dll.config` y pisa esos valores: lo guardado por la UI se perdía. Ahora `Settings.Guardar()`
+(`Properties/Settings.cs`): standalone → `Save()` igual que antes; plugin → actualiza los `<setting>` del `.dll.config`
+junto a la dll (`Properties/ConfigXml.cs`, lógica pura). Errores de escritura (ej. carpeta de red de solo lectura)
+se muestran en un MessageBox y la ventana no se cierra.
+
+**Cómo se testeó.** `Tests/TestConfiguracion` (`dotnet run`): `ConfigXml.Actualizar` sobre el `App.config` real:
+actualiza Path (`D:\base`) y VolDosisMax (`0.05`), mantiene vacío `PathPlantillas`, agrega un setting inexistente,
+no duplica (11 originales + 1 = 12), deja `configSections` intacto y arma la estructura sobre un documento vacío.
+ANTES: no había escritura al `.dll.config` (el caso plugin perdía los cambios). Resultado: TODOS OK. Build
+`build.ps1 15_6` OK (dll + exe).
+
+**No verificado (requiere Eclipse).** La rama plugin de `Guardar()` (detección por `GetEntryAssembly`, ruta por
+`CodeBase`) y permisos de escritura sobre la carpeta de red del plugin. No corridos builds 13_6/18_2.
 
 ---
 

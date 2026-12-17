@@ -22,7 +22,7 @@ namespace ExploracionPlanes
         BindingList<Condicion> listaCondicionesVolPTV = new BindingList<Condicion>();
         bool editaRestriccion = false;
         bool editaPlantilla = false;
-        Main main = new Main();
+        Main main; // ponytail: sin `new Main()`, el constructor lo asigna con _main (ver Form1_prioridades)
 
 
 

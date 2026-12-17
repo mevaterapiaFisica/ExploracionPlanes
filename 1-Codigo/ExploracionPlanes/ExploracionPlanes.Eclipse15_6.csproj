@@ -9,7 +9,7 @@
     <AppDesignerFolder>Properties</AppDesignerFolder>
     <RootNamespace>ExploracionPlanes</RootNamespace>
     <AssemblyName>ExploracionPlanes</AssemblyName>
-    <TargetFrameworkVersion>v4.8</TargetFrameworkVersion>
+    <TargetFrameworkVersion>v4.7.2</TargetFrameworkVersion>
     <FileAlignment>512</FileAlignment>
     <AutoGenerateBindingRedirects>true</AutoGenerateBindingRedirects>
     <TargetFrameworkProfile />
@@ -358,6 +358,8 @@
     <Compile Include="Plantillla.cs" />
     <Compile Include="Program.cs" />
     <Compile Include="Properties\AssemblyInfo.cs" />
+    <Compile Include="Properties\Settings.cs" />
+    <Compile Include="Properties\ConfigXml.cs" />
     <Compile Include="Form2Compartido.cs" />
     <Compile Include="Reporte.cs" />
     <Compile Include="RestriccionBase.cs" />

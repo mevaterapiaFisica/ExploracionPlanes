@@ -227,7 +227,7 @@ namespace ExploracionPlanes
             {
                 try
                 {
-                    string path = Properties.Settings.Default.Path + @"\PlanExplorer\doseRate.txt";
+                    string path = Configuracion.pathPlanExplorer() + "doseRate.txt";
                     _doseRateLineas = File.ReadAllLines(path);
                 }
                 catch (Exception exp)
@@ -516,7 +516,7 @@ namespace ExploracionPlanes
             {
                 try
                 {
-                    string path = Properties.Settings.Default.Path + @"\PlanExplorer\camillas.txt";
+                    string path = Configuracion.pathPlanExplorer() + "camillas.txt";
                     _camillasLineas = File.ReadAllLines(path);
                 }
                 catch (Exception exp)

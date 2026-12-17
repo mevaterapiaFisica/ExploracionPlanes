@@ -29,14 +29,18 @@ namespace ExploracionPlanes
             return listaEstructurasID.Where(c => c.ToLower().Equals(nombreEstructura.ToLower())).FirstOrDefault();
         }
 
-        public static Structure asociarConLista(List<string> listaNombres, List<Structure> listaEstructura)
+        // ids: opcional, listaEstructurasID(listaEstructura) ya calculado. Cada Structure.Id es una llamada
+        // a la API de Eclipse (lenta como plugin): quien matchea muchas plantillas contra el mismo plan
+        // lo calcula una vez y lo reutiliza en vez de releer todos los Id por cada llamada.
+        public static Structure asociarConLista(List<string> listaNombres, List<Structure> listaEstructura, List<string> ids = null)
         {
+            ids = ids ?? listaEstructurasID(listaEstructura);
             foreach (string nombre in listaNombres)
             {
-                string estructuraID = asociarExactoID(nombre, listaEstructurasID(listaEstructura));
+                string estructuraID = asociarExactoID(nombre, ids);
                 if (!string.IsNullOrEmpty(estructuraID))
                 {
-                    return listaEstructura.Where(c => c.Id.Equals(estructuraID)).FirstOrDefault();
+                    return listaEstructura[ids.IndexOf(estructuraID)];
                 }
             }
             return null;
@@ -148,7 +152,7 @@ namespace ExploracionPlanes
                 _diccionario = new Dictionary<string, string>();
                 try
                 {
-                    string[] estructuras = File.ReadAllLines(Properties.Settings.Default.Path + @"\PlanExplorer\" + "estructuras.txt");
+                    string[] estructuras = File.ReadAllLines(Configuracion.pathPlanExplorer() + "estructuras.txt");
                     foreach (string linea in estructuras)
                     {
                         _diccionario.Add(linea.Split('\t')[0], linea.Split('\t')[1]);
@@ -182,7 +186,7 @@ namespace ExploracionPlanes
             {
                 try
                 {
-                    string path = Properties.Settings.Default.Path + @"\PlanExplorer\alfaBeta.txt";
+                    string path = Configuracion.pathPlanExplorer() + "alfaBeta.txt";
                     _alfaBetaLineas = File.ReadAllLines(path);
                 }
                 catch (Exception exp)

@@ -31,6 +31,7 @@ namespace ExploracionPlanes
         public Main(bool _hayContext = false, Patient _pacienteContext = null, PlanningItem _planContext = null, User _usuarioContext = null, IEnumerable<PlanSum> _planSumsContext = null, IEnumerable<PlanSetup> _plansContext = null)
         {
             InitializeComponent();
+            avisarRutasInaccesibles();
             leerPlantillas();
             hayContext = _hayContext;
             pacienteContext = _pacienteContext;
@@ -54,6 +55,21 @@ namespace ExploracionPlanes
             }
             habilitarBotones();
             eliminarArchivosParesEstructura(1);
+            // ponytail: los diálogos de chequeo/plan suma se abren recién cuando Main ya se mostró (Loaded),
+            // no desde este constructor: antes Main no tenía HWND visible ni dueño Eclipse (Script.cs se lo
+            // asigna después del constructor) y en Eclipse 15.6 el botón Aceptar del diálogo no respondía.
+            Loaded += (s, e) => iniciarConContext();
+        }
+
+        private bool contextIniciado;
+
+        private void iniciarConContext()
+        {
+            if (contextIniciado)
+            {
+                return;
+            }
+            contextIniciado = true;
             if (hayContext && planContext != null)
             {
                 texto += Chequeos.chequeos(planContext, false);
@@ -68,7 +84,7 @@ namespace ExploracionPlanes
             }
             else if (hayContext && planContext == null)
             {
-                if (_planSumsContext != null)
+                if (planSumsContext.Count > 0)
                 {
                     PlanesSumaContext planesSumaContext = new PlanesSumaContext(planSumsContext);
                     planesSumaContext.ShowDialog();
@@ -104,6 +120,11 @@ namespace ExploracionPlanes
         private void seleccionarPlantillaAutomatica(Plantilla plantilla)
         {
             LB_Plantillas.UnselectAll();
+            if (plantilla == null)
+            {
+                MessageBox.Show("No se encontraron plantillas en " + Plantilla.pathDestino + "\nRevise la carpeta de plantillas en la configuración.");
+                return;
+            }
             LB_Plantillas.SelectedItem = ((List<Plantilla>)LB_Plantillas.ItemsSource)?.FirstOrDefault(p => p.path == plantilla.path);
             enfocarPlantillaSeleccionada();
         }
@@ -243,6 +264,15 @@ namespace ExploracionPlanes
             plantillaBlanco.ShowDialog();
         }
 
+        private void avisarRutasInaccesibles()
+        {
+            string problemas = Configuracion.verificarRutas();
+            if (problemas != null)
+            {
+                MessageBox.Show("No se pudo acceder a las siguientes carpetas configuradas:\n" + problemas + "\n\nRevise la configuración (botón Configuración).");
+            }
+        }
+
         public void leerPlantillas()
         {
             LB_Plantillas.ItemsSource = null;
@@ -367,6 +397,7 @@ namespace ExploracionPlanes
         {
             FormConfiguracion formConfiguracion = new FormConfiguracion();
             formConfiguracion.ShowDialog();
+            avisarRutasInaccesibles();
             leerPlantillas();
         }
 
@@ -378,15 +409,26 @@ namespace ExploracionPlanes
 
         public void eliminarArchivosParesEstructura(int meses)
         {
-            string pathParEstructuras = Properties.Settings.Default.Path + @"\paresEstructuras\";
-            string[] archivos = Directory.GetFiles(pathParEstructuras);
-            foreach (string archivo in archivos)
+            string pathParEstructuras = Configuracion.pathParesEstructuras();
+            try
             {
-                FileInfo fi = new FileInfo(archivo);
-                if (fi.CreationTime < DateTime.Now.AddMonths(-meses))
+                if (!Directory.Exists(pathParEstructuras))
                 {
-                    File.Delete(archivo);
+                    return;
                 }
+                foreach (string archivo in Directory.GetFiles(pathParEstructuras))
+                {
+                    FileInfo fi = new FileInfo(archivo);
+                    if (fi.CreationTime < DateTime.Now.AddMonths(-meses))
+                    {
+                        File.Delete(archivo);
+                    }
+                }
+            }
+            catch (Exception exp)
+            {
+                // Limpieza de memoria vieja: si la carpeta no es accesible no debe impedir abrir la aplicación.
+                Configuracion.escribirLog("No se pudo limpiar " + pathParEstructuras, exp);
             }
         }
 

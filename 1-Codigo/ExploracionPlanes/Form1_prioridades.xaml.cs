@@ -18,7 +18,9 @@ namespace ExploracionPlanes
         IRestriccion restriccionActualConCondicion;
         IRestriccion restriccionActualCondicionante;
         Condicion condicionActual = null;
-        Main main = new Main();
+        // ponytail: sin inicializador - `new Main()` acá construía una 2da ventana Main completa (lee plantillas,
+        // borra archivos, puede mostrar MessageBox sin dueño) y el constructor la pisaba igual con _main.
+        Main main;
 
         public Form1_prioridades(Main _main, bool _editaPlantilla)
         {

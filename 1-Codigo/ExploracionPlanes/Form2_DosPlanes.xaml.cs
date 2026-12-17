@@ -231,6 +231,69 @@ namespace ExploracionPlanes
             }
         }
 
+        // Clona todas las restricciones de nombreSlot bajo un nuevo slot "nombreSlot (n)", para poder
+        // matchear un mismo tipo de restricción (ej. PTV) con una segunda estructura real del plan.
+        // Misma lógica que Form2.duplicarEstructura() - ver ese comentario.
+        private void duplicarEstructura(string nombreSlot)
+        {
+            List<IRestriccion> originales = plantilla.listaRestricciones.Where(r => r.estructura.nombre == nombreSlot).ToList();
+            if (originales.Count == 0)
+            {
+                return;
+            }
+            int copia = 2;
+            while (plantilla.listaRestricciones.Any(r => r.estructura.nombre == nombreSlot + " (" + copia + ")"))
+            {
+                copia++;
+            }
+            Estructura estructuraNueva = Estructura.crear(nombreSlot + " (" + copia + ")", new List<string>(originales[0].estructura.nombresPosibles));
+            int indiceInsercion = plantilla.listaRestricciones.IndexOf(originales.Last()) + 1;
+            foreach (IRestriccion original in originales)
+            {
+                IRestriccion clon = original.crear(estructuraNueva, original.unidadValor, original.unidadCorrespondiente, original.esMenorQue,
+                    original.valorEsperado, original.valorTolerado, original.valorCorrespondiente, original.nota, original.condicion, original.prioridad, original.planMod);
+                plantilla.listaRestricciones.Insert(indiceInsercion, clon);
+                indiceInsercion++;
+            }
+        }
+
+        private void BT_DuplicarEstructura_Click(object sender, RoutedEventArgs e)
+        {
+            if (!(DGV_Estructuras.SelectedItem is FilaEstructura filaActual))
+            {
+                MessageBox.Show("Seleccione primero la fila de la estructura a duplicar.");
+                return;
+            }
+            duplicarEstructura(filaActual.NombreSlot);
+            llenarDGVEstructuras();
+            llenarDGVPrescripciones();
+        }
+
+        private static bool esSlotDuplicado(string nombreSlot)
+        {
+            return System.Text.RegularExpressions.Regex.IsMatch(nombreSlot, @" \(\d+\)$");
+        }
+
+        private void eliminarDuplicado(string nombreSlot)
+        {
+            foreach (IRestriccion restriccion in plantilla.listaRestricciones.Where(r => r.estructura.nombre == nombreSlot).ToList())
+            {
+                plantilla.listaRestricciones.Remove(restriccion);
+            }
+        }
+
+        private void BT_EliminarDuplicado_Click(object sender, RoutedEventArgs e)
+        {
+            if (!(DGV_Estructuras.SelectedItem is FilaEstructura filaActual) || !esSlotDuplicado(filaActual.NombreSlot))
+            {
+                MessageBox.Show("Seleccione primero la fila de la estructura duplicada a eliminar.");
+                return;
+            }
+            eliminarDuplicado(filaActual.NombreSlot);
+            llenarDGVEstructuras();
+            llenarDGVPrescripciones();
+        }
+
         private void llenarDGVAnalisis()
         {
             CacheDVH.Limpiar();
@@ -406,9 +469,11 @@ namespace ExploracionPlanes
                 else
                 {
                     fila.EnPlan = restriccion.valorMedido + restriccion.unidadValor;
-                    if (restriccion.condicion != null && restriccion.condicion.tipo == Tipo.CondicionadaPor)
+                    // Si la restricción condicionante no existe en la plantilla (etiqueta renombrada/borrada) se colorea como una común.
+                    IRestriccion restriccionCondicionante = restriccion.condicion != null && restriccion.condicion.tipo == Tipo.CondicionadaPor
+                        ? plantilla.listaRestricciones.FirstOrDefault(r => r.etiqueta == restriccion.condicion.EtiquetaRestriccionAnidada) : null;
+                    if (restriccionCondicionante != null)
                     {
-                        IRestriccion restriccionCondicionante = plantilla.listaRestricciones.Where(r => r.etiqueta == restriccion.condicion.EtiquetaRestriccionAnidada).First();
                         var filaCondicionante = filasAnalisis.FirstOrDefault(f => f.Restriccion == restriccionCondicionante);
                         ColorearAnalisis.fondoAnidadasWpf(restriccionCondicionante, restriccion, out var fondoC, out var fondoD);
                         if (filaCondicionante != null)
@@ -451,9 +516,11 @@ namespace ExploracionPlanes
                     else
                     {
                         fila.EnPlan2 = restriccion.valorMedido + restriccion.unidadValor;
-                        if (restriccion.condicion != null && restriccion.condicion.tipo == Tipo.CondicionadaPor)
+                        // Si la restricción condicionante no existe en la plantilla (etiqueta renombrada/borrada) se colorea como una común.
+                        IRestriccion restriccionCondicionante = restriccion.condicion != null && restriccion.condicion.tipo == Tipo.CondicionadaPor
+                            ? plantilla.listaRestricciones.FirstOrDefault(r => r.etiqueta == restriccion.condicion.EtiquetaRestriccionAnidada) : null;
+                        if (restriccionCondicionante != null)
                         {
-                            IRestriccion restriccionCondicionante = plantilla.listaRestricciones.Where(r => r.etiqueta == restriccion.condicion.EtiquetaRestriccionAnidada).First();
                             var filaCondicionante = filasAnalisis.FirstOrDefault(f => f.Restriccion == restriccionCondicionante);
                             ColorearAnalisis.fondoAnidadasWpf(restriccionCondicionante, restriccion, out var fondoC2, out var fondoD2);
                             if (filaCondicionante != null)
@@ -554,13 +621,7 @@ namespace ExploracionPlanes
         // ponytail: log a archivo plano, sin rotación; si el log crece mucho hay que pasarlo a algo con rotación
         private static void logError(string contexto, Exception ex)
         {
-            try
-            {
-                File.AppendAllText("log.txt", $"\r\n[{DateTime.Now:yyyy-MM-dd HH:mm:ss}] {contexto}\r\n{ex}\r\n");
-            }
-            catch (Exception)
-            {
-            }
+            Configuracion.escribirLog(contexto, ex);
         }
 
         private void Form2_Closing(object sender, CancelEventArgs e)
@@ -581,7 +642,7 @@ namespace ExploracionPlanes
 
         private void actualizarBotonAnalizar()
         {
-            BT_Analizar.IsEnabled = LB_Planes.SelectedItems.Count == 2 && filasEstructuras.Count > 0;
+            BT_Analizar.IsEnabled = (hayContext || LB_Planes.SelectedItems.Count == 2) && filasEstructuras.Count > 0;
         }
 
         private void prepararControlesContext()

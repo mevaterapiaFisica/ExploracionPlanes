@@ -26,9 +26,16 @@ namespace ExploracionPlanes
 
         public static string rutaArchivo(string carpeta, Patient paciente, PlanningItem plan)
         {
-            if (!Directory.Exists(carpeta))
+            try
             {
-                Directory.CreateDirectory(carpeta);
+                if (!Directory.Exists(carpeta))
+                {
+                    Directory.CreateDirectory(carpeta);
+                }
+            }
+            catch (Exception)
+            {
+                // Carpeta inaccesible: los lectores/escritores de la ruta ya manejan el error con su propio try/catch.
             }
             return Path.Combine(carpeta, clave(paciente, plan) + ".txt");
         }

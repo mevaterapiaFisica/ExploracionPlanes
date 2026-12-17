@@ -17,10 +17,10 @@ namespace ExploracionPlanes
     // (I/O de memoria por plan, impresión, prescripcionPredefinida, etc.) queda acá una sola vez.
     public static class Form2Compartido
     {
-        public static string pathParEstructuras => Properties.Settings.Default.Path + @"\paresEstructuras\";
-        public static string pathPrescripciones => Properties.Settings.Default.Path + @"\prescripciones\";
-        public static string pathDuplicados => Properties.Settings.Default.Path + @"\duplicadosEstructura\";
-        public static string pathReportesJson => Properties.Settings.Default.Path + @"\Reportes\Json\";
+        public static string pathParEstructuras => Configuracion.pathParesEstructuras();
+        public static string pathPrescripciones => Configuracion.pathPrescripciones();
+        public static string pathDuplicados => Configuracion.pathDuplicados();
+        public static string pathReportesJson => Configuracion.pathReportesJson();
 
         public static Course abrirCurso(Patient paciente, string nombreCurso)
         {

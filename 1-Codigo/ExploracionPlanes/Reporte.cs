@@ -18,10 +18,6 @@ namespace ExploracionPlanes
 
         public static void exportarAPdf(string apellidoPaciente, string nombrePaciente, string IDPaciente, string nombrePlan, string nombrePlantilla, Document report)
         {
-            if (!Directory.Exists(pathDestino))
-            {
-                Directory.CreateDirectory(pathDestino);
-            }
             string paciente = "";
             string plan = "";
             if (apellidoPaciente != "" || nombrePaciente != "")
@@ -34,11 +30,24 @@ namespace ExploracionPlanes
             }
 
             string nombre = paciente + plan + nombrePlantilla;
-            string path = IO.GetUniqueFilename(pathDestino, nombre, "pdf");
-            PdfDocumentRenderer pdfRenderer = new PdfDocumentRenderer();
-            pdfRenderer.Document = report;
-            pdfRenderer.RenderDocument();
-            pdfRenderer.PdfDocument.Save(path);
+            string path;
+            try
+            {
+                if (!Directory.Exists(pathDestino))
+                {
+                    Directory.CreateDirectory(pathDestino);
+                }
+                path = IO.GetUniqueFilename(pathDestino, nombre, "pdf");
+                PdfDocumentRenderer pdfRenderer = new PdfDocumentRenderer();
+                pdfRenderer.Document = report;
+                pdfRenderer.RenderDocument();
+                pdfRenderer.PdfDocument.Save(path);
+            }
+            catch (Exception exp)
+            {
+                MessageBox.Show("No se pudo guardar el reporte en " + pathDestino + ":\n" + exp.Message);
+                return;
+            }
             MessageBox.Show("Se ha guardado el reporte con el nombre: " + Path.GetFileName(path));
         }
 
@@ -116,7 +125,11 @@ namespace ExploracionPlanes
             tabla.Rows[0].Cells[1].MergeDown = 7;
             Paragraph parrafoImage = new Paragraph();
             parrafoImage.Format.Alignment = ParagraphAlignment.Right;
-            parrafoImage.AddImage(Properties.Settings.Default.Path + @"\PlanExplorer\LogoMeva.png");
+            string logo = Configuracion.pathPlanExplorer() + "LogoMeva.png";
+            if (File.Exists(logo))
+            {
+                parrafoImage.AddImage(logo);
+            }
             tabla.Rows[0].Cells[1].Add(parrafoImage);
             seccion.Add(tabla);
             seccion.AddParagraph();

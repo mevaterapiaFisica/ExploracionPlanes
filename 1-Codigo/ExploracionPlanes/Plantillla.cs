@@ -49,17 +49,56 @@ namespace ExploracionPlanes
 
         public void guardar(bool edita, Plantilla plantillaAEditar = null)
         {
-            if (!Directory.Exists(pathDestino))
+            // Al editar, el archivo viejo se aparta como .bak (no se borra) hasta que el nuevo esté escrito:
+            // si la escritura falla (carpeta inaccesible, red caída) se restaura y la plantilla original no se pierde.
+            string respaldo = null;
+            string nuevo = null;
+            try
             {
-                Directory.CreateDirectory(pathDestino);
+                if (!Directory.Exists(pathDestino))
+                {
+                    Directory.CreateDirectory(pathDestino);
+                }
+                if (edita)
+                {
+                    respaldo = plantillaAEditar.path + ".bak";
+                    File.Move(plantillaAEditar.path, respaldo);
+                }
+                string fileName = IO.GetUniqueFilename(pathDestino, nombre);
+                path = fileName;
+                nuevo = fileName;
+                IO.writeObjectAsJson(path, this);
             }
-            if (edita)
+            catch (Exception exp)
             {
-                File.Delete(plantillaAEditar.path);
+                try
+                {
+                    if (respaldo != null && File.Exists(respaldo))
+                    {
+                        if (nuevo != null && File.Exists(nuevo))
+                        {
+                            File.Delete(nuevo); // escritura parcial
+                        }
+                        File.Move(respaldo, plantillaAEditar.path);
+                    }
+                }
+                catch (Exception)
+                {
+                }
+                MessageBox.Show("No se pudo guardar la plantilla en " + pathDestino + ":\n" + exp.Message);
+                return;
             }
-            string fileName = IO.GetUniqueFilename(pathDestino, nombre);
-            path = fileName;
-            IO.writeObjectAsJson(path, this);
+            if (respaldo != null)
+            {
+                try
+                {
+                    File.Delete(respaldo);
+                }
+                catch (Exception)
+                {
+                    // Guardado OK; un .bak huérfano no justifica deshacer nada.
+                }
+            }
             MessageBox.Show("Se ha guardado la plantilla con el nombre: " + Path.GetFileName(path));
         }
 
@@ -121,8 +160,13 @@ namespace ExploracionPlanes
         public static List<Plantilla> leerPlantillas()
         {
             List<Plantilla> lista = new List<Plantilla>();
-            if (Directory.Exists(pathDestino))
+            try
             {
+                if (!Directory.Exists(pathDestino))
+                {
+                    Directory.CreateDirectory(pathDestino);
+                    return lista;
+                }
                 string[] plantillasPath = Directory.GetFiles(pathDestino);
                 foreach (string plantillaPath in plantillasPath)
                 {
@@ -141,9 +185,9 @@ namespace ExploracionPlanes
                     }
                 }
             }
-            else
+            catch (Exception exp)
             {
-                Directory.CreateDirectory(pathDestino);
+                MessageBox.Show("No se pudo acceder a la carpeta de plantillas " + pathDestino + ":\n" + exp.Message);
             }
             return lista;
         }
@@ -221,13 +265,13 @@ namespace ExploracionPlanes
             guardar(true, this);
         }
 
-        public double ContarEstructurasCoincidentes(List<Structure> estructurasPlan)
+        public double ContarEstructurasCoincidentes(List<Structure> estructurasPlan, List<string> idsPlan = null)
         {
             double coincidencias = 0;
             List<Estructura> estructurasPlantilla = estructuras();
             foreach (Estructura estructura in estructurasPlantilla)
             {
-                if (Estructura.asociarConLista(estructura.nombresPosibles, estructurasPlan) != null)
+                if (Estructura.asociarConLista(estructura.nombresPosibles, estructurasPlan, idsPlan) != null)
                 {
                     coincidencias++;
                 }
@@ -256,6 +300,10 @@ namespace ExploracionPlanes
         public static Plantilla SeleccionarAutomaticamentePlantilla(PlanningItem plan, Patient paciente = null)
         {
             List<Plantilla> plantillas = Plantilla.leerPlantillas().Where(p => p.Visible).ToList();
+            if (plantillas.Count == 0)
+            {
+                return null;
+            }
 
             if (paciente != null)
             {
@@ -267,8 +315,9 @@ namespace ExploracionPlanes
             }
 
             List<Structure> estructurasPlan = Estructura.listaEstructuras(plan);
+            List<string> idsPlan = Estructura.listaEstructurasID(estructurasPlan);
             List<Tuple<Plantilla, double>> Coincidencias = plantillas
-                .Select(p => new Tuple<Plantilla, double>(p, p.ContarEstructurasCoincidentes(estructurasPlan)))
+                .Select(p => new Tuple<Plantilla, double>(p, p.ContarEstructurasCoincidentes(estructurasPlan, idsPlan)))
                 .ToList();
             double mayorCoincidencia = Coincidencias.OrderByDescending(c => c.Item2).First().Item2;
             List<Plantilla> plantillasMayorCoincidencia = Coincidencias.Where(c => c.Item2 == mayorCoincidencia).Select(t => t.Item1).ToList();
@@ -289,7 +338,7 @@ namespace ExploracionPlanes
 
         }
 
-        private static string pathMemoriaSeleccion => Properties.Settings.Default.Path + @"\plantillaSeleccionada\";
+        private static string pathMemoriaSeleccion => Configuracion.pathPlantillaSeleccionada();
 
         public static void GuardarSeleccion(Patient paciente, PlanningItem plan, string nombrePlantilla)
         {

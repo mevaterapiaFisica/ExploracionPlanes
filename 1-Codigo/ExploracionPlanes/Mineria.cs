@@ -13,6 +13,11 @@ namespace ExploracionPlanes
     {
         public static List<Plantilla> listaPlantillas(string nombrePlantilla, bool soloPlanesAprobados)
         {
+            if (!Directory.Exists(Form2Compartido.pathReportesJson))
+            {
+                MessageBox.Show("No se encontró la carpeta de reportes Json:\n" + Form2Compartido.pathReportesJson);
+                return new List<Plantilla>();
+            }
             List<string> archivos = Directory.GetFiles(Form2Compartido.pathReportesJson).Where(f => f.Contains(nombrePlantilla)).ToList();
             List<Plantilla> plantillas = new List<Plantilla>();
             List<Plantilla> plantillasFiltradas = new List<Plantilla>();
@@ -96,8 +101,18 @@ namespace ExploracionPlanes
                 }
                 output.Add(linea);
             }
-            string path = Form2Compartido.pathReportesJson + @"Analisis\" + plantillas[0].nombre + "_" + DateTime.Today.Date.ToString("dd-MM-yyyy") + ".txt";
-            File.WriteAllLines(path, output);
+            string carpeta = Form2Compartido.pathReportesJson + "Analisis" + Path.DirectorySeparatorChar;
+            string path = carpeta + plantillas[0].nombre + "_" + DateTime.Today.Date.ToString("dd-MM-yyyy") + ".txt";
+            try
+            {
+                Directory.CreateDirectory(carpeta);
+                File.WriteAllLines(path, output);
+            }
+            catch (Exception exp)
+            {
+                MessageBox.Show("No se pudo escribir el archivo " + path + ":\n" + exp.Message);
+                return;
+            }
             MessageBox.Show("Se analizaron " + plantillas.Count.ToString() + " plantillas\nSe escribieron los resultados en el archivo " + path);
         }
     }

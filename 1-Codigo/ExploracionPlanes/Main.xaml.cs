@@ -134,11 +134,13 @@ namespace ExploracionPlanes
         // mostró - Focus()/ScrollIntoView ahí no siempre surten efecto - se difiere a Loaded.
         private void enfocarPlantillaSeleccionada()
         {
-            Loaded += (s, e) =>
+            // ponytail: ya se llama desde un handler de Loaded (iniciarConContext), un Loaded += nuevo
+            // acá nunca disparaba. ContextIdle: espera al layout de la lista virtualizada antes de scrollear.
+            Dispatcher.BeginInvoke(new Action(() =>
             {
                 LB_Plantillas.ScrollIntoView(LB_Plantillas.SelectedItem);
                 LB_Plantillas.Focus();
-            };
+            }), System.Windows.Threading.DispatcherPriority.ContextIdle);
         }
 
         private void BT_Nueva_Click(object sender, RoutedEventArgs e)

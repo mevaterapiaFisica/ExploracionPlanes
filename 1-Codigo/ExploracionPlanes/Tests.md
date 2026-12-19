@@ -2462,6 +2462,20 @@ ANTES: no había escritura al `.dll.config` (el caso plugin perdía los cambios)
 
 ---
 
+## 2026-12-19 — Plantilla autoseleccionada siempre visible (scroll)
+
+**Qué cambió.** `Main.enfocarPlantillaSeleccionada` registraba `Loaded += ...` para hacer `ScrollIntoView`, pero
+se la llama desde `iniciarConContext`, que ya corre dentro de `Loaded`: el handler nuevo nunca se ejecutaba, y las
+plantillas del final de la lista quedaban fuera de vista. Ahora usa `Dispatcher.BeginInvoke(..., ContextIdle)`
+(`ScrollIntoView` + `Focus` tras el layout de la lista virtualizada).
+
+**Cómo se testeó.** Sin lógica pura que aislar (comportamiento 100% de UI WPF + ESAPI). ANTES: el handler
+registrado dentro de `Loaded` no disparaba (por construcción del evento). NO verificado en ejecución: requiere
+abrir el plugin en Eclipse con una plantilla autoseleccionada ubicada al final de una lista larga. Build pendiente
+de correr por el usuario/verificar con `build.ps1`.
+
+---
+
 ## Convención para tests futuros
 
 A partir de este cambio, todo cambio sobre código funcional debe incluir un test que compare comportamiento antes/después, documentado como una entrada nueva en este archivo (fecha, qué se cambió, cómo se testeó, números usados, resultado). Si el código depende de ESAPI y no se puede instanciar fuera de Eclipse, aislar la lógica pura afectada (como se hizo en `Tests/TestEQD2/`) en vez de omitir el test.
